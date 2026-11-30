@@ -43,6 +43,7 @@ import br.edu.ifsp.ifsigard.ui.componentes.CampoSelecao
 import br.edu.ifsp.ifsigard.ui.componentes.CampoTexto
 import br.edu.ifsp.ifsigard.ui.componentes.DialogoConfirmacao
 import br.edu.ifsp.ifsigard.ui.componentes.ListaVazia
+import br.edu.ifsp.ifsigard.ui.componentes.MascaraData
 import br.edu.ifsp.ifsigard.ui.componentes.TelaBase
 import br.edu.ifsp.ifsigard.util.Formatos
 
@@ -147,7 +148,7 @@ fun ReposicaoFormTela(vm: AppViewModel, reposicaoId: Long, onVoltar: () -> Unit)
             vm.buscarReposicao(reposicaoId)?.let { r ->
                 original = r
                 faltaId = r.faltaId
-                data = Formatos.isoParaBr(r.data)
+                data = Formatos.isoParaBr(r.data).replace("/", "")
                 horario = r.horario
                 sala = r.sala
                 observacao = r.observacao
@@ -158,12 +159,20 @@ fun ReposicaoFormTela(vm: AppViewModel, reposicaoId: Long, onVoltar: () -> Unit)
     // Na criação, só faltas pendentes; na edição, a falta já vinculada.
     val opcoes = faltas.filter { it.status == StatusFalta.PENDENTE || it.id == original?.faltaId }
     val falta = faltas.firstOrNull { it.id == faltaId }
-    val dataLida = Formatos.lerData(data)
+    
+    val dataFormatada = buildString {
+        for (i in data.indices) {
+            if (i == 2 || i == 4) append('/')
+            append(data[i])
+        }
+    }
+    val dataLida = Formatos.lerData(dataFormatada)
     val horaLida = Formatos.lerHora(horario)
     val erros = mapOf(
         "falta" to if (falta == null) "Selecione a falta a repor." else null,
         "data" to when {
             data.isBlank() -> "Informe a data."
+            data.length < 8 -> "Informe a data completa."
             dataLida == null -> "Data inválida. Use dd/mm/aaaa."
             falta != null && dataLida.toString() < falta.data -> "A reposição deve ser depois da falta."
             else -> null
@@ -204,7 +213,15 @@ fun ReposicaoFormTela(vm: AppViewModel, reposicaoId: Long, onVoltar: () -> Unit)
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            CampoTexto(data, { data = it }, "Data da reposição", erro("data"), dica = "dd/mm/aaaa")
+            CampoTexto(
+                valor = data,
+                onValorChange = { data = it.filter { c -> c.isDigit() }.take(8) },
+                rotulo = "Data da reposição",
+                erro = erro("data"),
+                dica = "dd/mm/aaaa",
+                tipoTeclado = KeyboardType.Number,
+                transformacao = MascaraData()
+            )
             CampoTexto(
                 horario, { horario = it }, "Horário", erro("horario"),
                 dica = "hh:mm", tipoTeclado = KeyboardType.Number

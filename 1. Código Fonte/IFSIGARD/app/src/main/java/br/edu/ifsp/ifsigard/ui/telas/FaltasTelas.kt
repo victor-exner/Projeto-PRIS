@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.edu.ifsp.ifsigard.data.Falta
 import br.edu.ifsp.ifsigard.data.Perfil
@@ -43,6 +44,7 @@ import br.edu.ifsp.ifsigard.ui.componentes.CampoSelecao
 import br.edu.ifsp.ifsigard.ui.componentes.CampoTexto
 import br.edu.ifsp.ifsigard.ui.componentes.DialogoConfirmacao
 import br.edu.ifsp.ifsigard.ui.componentes.ListaVazia
+import br.edu.ifsp.ifsigard.ui.componentes.MascaraData
 import br.edu.ifsp.ifsigard.ui.componentes.TelaBase
 import br.edu.ifsp.ifsigard.util.Formatos
 
@@ -148,7 +150,7 @@ fun FaltaFormTela(vm: AppViewModel, faltaId: Long, onVoltar: () -> Unit) {
             vm.buscarFalta(faltaId)?.let { f ->
                 original = f
                 faltanteId = f.faltanteId
-                data = Formatos.isoParaBr(f.data)
+                data = Formatos.isoParaBr(f.data).replace("/", "")
                 disciplina = f.disciplina
                 curso = f.curso
                 descricao = f.descricao
@@ -160,11 +162,20 @@ fun FaltaFormTela(vm: AppViewModel, faltaId: Long, onVoltar: () -> Unit) {
     }
 
     val docente = docentes.firstOrNull { it.id == faltanteId }
-    val dataLida = Formatos.lerData(data)
+    
+    val dataFormatada = buildString {
+        for (i in data.indices) {
+            if (i == 2 || i == 4) append('/')
+            append(data[i])
+        }
+    }
+    val dataLida = Formatos.lerData(dataFormatada)
+    
     val erros = mapOf(
         "faltante" to if (docente == null) "Selecione o docente." else null,
         "data" to when {
             data.isBlank() -> "Informe a data."
+            data.length < 8 -> "Informe a data completa."
             dataLida == null -> "Data inválida. Use dd/mm/aaaa."
             else -> null
         },
@@ -196,7 +207,15 @@ fun FaltaFormTela(vm: AppViewModel, faltaId: Long, onVoltar: () -> Unit) {
                 },
                 erro = erro("faltante")
             )
-            CampoTexto(data, { data = it }, "Data da ausência", erro("data"), dica = "dd/mm/aaaa")
+            CampoTexto(
+                valor = data,
+                onValorChange = { data = it.filter { c -> c.isDigit() }.take(8) },
+                rotulo = "Data da ausência",
+                erro = erro("data"),
+                dica = "dd/mm/aaaa",
+                tipoTeclado = KeyboardType.Number,
+                transformacao = MascaraData()
+            )
             CampoTexto(disciplina, { disciplina = it }, "Disciplina", erro("disciplina"))
             CampoTexto(curso, { curso = it }, "Curso", erro("curso"), dica = "Ex.: ADS")
             CampoTexto(descricao, { descricao = it }, "Motivo / descrição", erro("descricao"), umaLinha = false)
